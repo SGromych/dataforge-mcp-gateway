@@ -3,6 +3,13 @@
 Notable changes per release. Dates are the release date; the detail behind a decision is
 in [docs/api/transport-decisions.md](docs/api/transport-decisions.md).
 
+## Unreleased
+
+### Added
+
+- `df_get_measures` takes `names` and `measure_ids` and returns only those measures. On a
+  project of 509 measures an agent had to read all of them to find one.
+
 ## 0.3.1 — 2026-09-23
 
 The first release after the gateway was run against a live DataForge instance, which is
