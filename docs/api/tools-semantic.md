@@ -81,7 +81,13 @@ version with more rows than one page comes back complete.
 | `project_id`, `version_id` | integer | **required** | |
 | `language` | string | server default | `ru` or `en`; affects reference labels only |
 | `include_sql` | boolean | `false` | Attach generated SQL to each measure |
+| `names` | string[] | — | Name fragments, case-insensitive; a measure is returned when its name contains any of them |
+| `measure_ids` | integer[] | — | Only these measures; combined with `names`, either match is enough |
 | `use_cache` | boolean | `true` | |
+
+`names` and `measure_ids` are applied by this server after the full list is read and
+cached, so several searches cost one API call. The answer then carries
+`"selection": {"matched": 2, "of": 509}`, and a hint when nothing matched.
 
 ```json
 {

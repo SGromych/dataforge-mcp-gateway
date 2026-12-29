@@ -454,3 +454,34 @@ async def test_rmd_cache_key_is_shared(service: SemanticService) -> None:
     respx.get(f"{PFX}/rmd").mock(return_value=httpx.Response(200, json=fx.RMD_EXPORT_200))
     await service.get_rmd(392, 948)
     assert await service.cache.get(rmd_key(392, 948, "ru", False)) is not None
+
+
+# ---------------------------------------------------------------------------
+# Finding measures without reading all of them
+# ---------------------------------------------------------------------------
+
+
+@respx.mock
+@pytest.mark.asyncio
+async def test_measures_are_found_by_name_or_id_from_one_fetch(service: SemanticService) -> None:
+    rows = [
+        {**fx.MEASURE_ROW, "id": "1", "measure_name": "Total revenue"},
+        {**fx.MEASURE_ROW, "id": "2", "measure_name": "Живой вес"},
+        {**fx.MEASURE_ROW, "id": "3", "measure_name": "Headcount"},
+    ]
+    route = respx.get(f"{PFX}/measures").mock(
+        return_value=httpx.Response(200, json={**fx.MEASURES_200, "measures": rows})
+    )
+
+    async def ids(**which: object) -> list[str]:
+        return [m["id"] for m in (await service.get_measures(392, 948, **which))["measures"]]
+
+    assert await ids(names=["REVEN", "живо"]) == ["1", "2"]
+    assert await ids(measure_ids=[3]) == ["3"]
+    assert await ids(names=["reven"], measure_ids=[3]) == ["1", "3"]
+    assert await ids(names=["  "]) == ["1", "2", "3"]
+    assert await ids() == ["1", "2", "3"]
+    assert route.call_count == 1
+
+    nothing = await service.get_measures(392, 948, names=["nonsense"])
+    assert nothing["selection"]["of"] == 3 and "shorter" in nothing["selection"]["hint"]

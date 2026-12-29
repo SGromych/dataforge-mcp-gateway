@@ -62,10 +62,25 @@ def build_read_tools(default_language: str) -> list[Tool]:
                 "Get all measures (business metrics) of a project version, paged through"
                 " automatically. Each measure carries a stable `id` that the write tools"
                 " accept. Set include_sql=true to also get generated SQL per measure."
+                " A project may hold hundreds of measures: pass `names` or `measure_ids`"
+                " to get only the ones you need."
             ),
             inputSchema=obj(
                 {
                     **pv,
+                    "names": {
+                        "type": "array",
+                        "items": {"type": "string"},
+                        "description": (
+                            "Name fragments, case-insensitive; a measure is returned when its"
+                            " name contains any of them. Words inflect: prefer a short stem."
+                        ),
+                    },
+                    "measure_ids": {
+                        "type": "array",
+                        "items": {"type": "integer"},
+                        "description": "Only the measures with these ids.",
+                    },
                     "include_sql": {"type": "boolean", "default": False},
                     **_USE_CACHE,
                 },
@@ -386,6 +401,8 @@ READ_HANDLERS: dict[str, Handler] = {
         language=a.get("language"),
         include_sql=a.get("include_sql", False),
         use_cache=a.get("use_cache", True),
+        names=a.get("names"),
+        measure_ids=a.get("measure_ids"),
     ),
     "df_get_dimensions": lambda a, s: s.get_dimensions(
         project_id=a["project_id"],

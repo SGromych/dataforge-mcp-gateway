@@ -50,6 +50,34 @@ _PAGE_SIZE = 100
 _MAX_PAGES = 100
 
 
+def _only_measures(
+    found: dict[str, Any], names: list[str] | None, measure_ids: list[int] | None
+) -> dict[str, Any]:
+    """The measures asked for, out of the full list.
+
+    Filtered here because API v2 has no such filter, and after the cache, so one
+    fetch serves every search. The cached payload is left as it is.
+    """
+    fragments = [text for name in names or [] if (text := str(name).strip().casefold())]
+    ids = {str(item) for item in measure_ids or []}
+    if not fragments and not ids:
+        return found
+    everything = found.get("measures") or []
+    chosen = [
+        measure
+        for measure in everything
+        if str(measure.get("id")) in ids
+        or any(text in str(measure.get("name") or "").casefold() for text in fragments)
+    ]
+    selection: dict[str, Any] = {"matched": len(chosen), "of": len(everything)}
+    if not chosen:
+        selection["hint"] = (
+            "Nothing matched. This says nothing about the project lacking such a measure:"
+            " try a shorter fragment or another word."
+        )
+    return {**found, "measures": chosen, "selection": selection}
+
+
 class SemanticService(WriteUseCasesMixin):
     def __init__(
         self,
@@ -211,9 +239,11 @@ class SemanticService(WriteUseCasesMixin):
         language: str | None = None,
         include_sql: bool = False,
         use_cache: bool = True,
+        names: list[str] | None = None,
+        measure_ids: list[int] | None = None,
     ) -> dict[str, Any]:
         lang = self._lang(language)
-        return await self._cached_fetch(
+        found = await self._cached_fetch(
             key=measures_key(project_id, version_id, lang, include_sql),
             use_cache=use_cache,
             tool_name="df_get_measures",
@@ -221,6 +251,7 @@ class SemanticService(WriteUseCasesMixin):
             project_id=project_id,
             version_id=version_id,
         )
+        return _only_measures(found, names, measure_ids)
 
     async def _fetch_measures(
         self, project_id: int, version_id: int, language: str, include_sql: bool
